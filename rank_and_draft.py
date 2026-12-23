@@ -56,10 +56,22 @@ def num(s):
         return None
 
 
-def pretty(s):
-    """Title-case a SEC-style name without mangling LLC / LP / INC / CRD-style acronyms."""
-    t = re.sub(r"[A-Za-z][A-Za-z'.]*", lambda m: m.group(0).capitalize(), s or "")
+def pretty(s, acr=False):
+    """Title-case a SEC-style name without mangling LLC / LP / INC / CRD-style acronyms.
+    acr=True also keeps short all-caps tokens (UBS, LPL, RBC) as they are."""
+    def word(m):
+        w = m.group(0)
+        return w if acr and w.isupper() and len(re.sub(r"[^A-Za-z]", "", w)) <= 4 else w.capitalize()
+    t = re.sub(r"[A-Za-z][A-Za-z'.]*", word, s or "")
     return re.sub(r"\b(Llc|Llp|Lp|Lllp|Pllc|Usa|Pc|Cfp|Ria|Cpa)\b", lambda m: m.group(0).upper(), t)
+
+
+def month_year(s):
+    """'2026-10-03' -> 'Oct 2026'."""
+    try:
+        return date.fromisoformat(s[:7] + "-01").strftime("%b %Y")
+    except ValueError:
+        return s
 
 
 def truthy(s):
@@ -261,8 +273,8 @@ def reason(r, parts):
     bits = {
         "firm_age": "registered %s%s" % (r["reg_date"], " (CRD looks older: may have switched regulator)" if truthy(r.get("maybe_not_new")) else ""),
         "team_size": "%s-person firm" % r.get("employees"),
-        "breakaway": "founder left %s%s" % (pretty(r.get("prior_firm")) or "a large broker-dealer",
-                                           " in " + r["prior_firm_end"][:7] if r.get("prior_firm_end") else ""),
+        "breakaway": "Left %s%s" % (pretty(r.get("prior_firm"), True) or "a large broker-dealer",
+                                    " in " + month_year(r["prior_firm_end"]) if r.get("prior_firm_end") else ""),
         "aum_band": "AUM in target band",
         "custodian": "uses %s" % r.get("custodian"),
         "contactable": "website and founder name found",
@@ -308,7 +320,7 @@ def first_name(full):
 def observation(r):
     """One specific, source-backed observation about the firm."""
     if truthy(r.get("breakaway")) and r.get("prior_firm"):
-        return "you moved from %s to start %s." % (pretty(r["prior_firm"]), pretty(r["name"]))
+        return "you moved from %s to start %s." % (pretty(r["prior_firm"], True), pretty(r["name"]))
     return "%s only registered on %s." % (pretty(r["name"]), r["reg_date"])
 
 

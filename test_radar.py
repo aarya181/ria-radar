@@ -100,7 +100,7 @@ class Score(unittest.TestCase):
                            dict(self.base, crd="2", name="b")])
         self.assertEqual(rows[0]["crd"], "1")
         self.assertTrue(all(0 <= r["score"] <= 100 for r in rows))
-        self.assertIn("founder left", rows[0]["why_they_fit"])
+        self.assertIn("Left UBS", rows[0]["why_they_fit"])
 
     def test_maybe_not_new_penalised(self):
         rows = score_rows([dict(self.base, crd="1", name="a", maybe_not_new="True"), dict(self.base, crd="2", name="b")])
