@@ -6,7 +6,6 @@ Standard library only. Binds to localhost, no login.
 import csv
 import json
 import os
-import re
 import subprocess
 import sys
 import threading
@@ -21,8 +20,6 @@ PORT = int(os.environ.get("PORT", 8765))
 job = {"name": "", "running": False, "log": "", "step": "", "finished": False, "error": "", "failed_step": ""}
 last_days = [None]
 lock = threading.Lock()
-EMAIL = re.compile(r"[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+")   # also keeps the User-Agent header clean
-FETCH_JOBS = ("fetch", "all_fast")
 FACTORS = [("firm_age", "Firm age"), ("team_size", "Team size"), ("breakaway", "Breakaway"),
            ("aum_band", "AUM band"), ("custodian", "Custodian"), ("contactable", "Contactable")]
 
@@ -252,9 +249,6 @@ h1{font:600 24px/32px Geist,sans-serif;letter-spacing:-.02em}
 .lime{height:44px;padding:0 20px;border:0;border-radius:8px;display:inline-flex;align-items:center;gap:8px;background:#b5fa59;color:#0f1714;box-shadow:0 1px 0 rgba(255,255,255,.4) inset,0 6px 16px -6px rgba(41,115,69,.45);font:600 14px/20px Geist,sans-serif;cursor:pointer}
 .lime:hover:not(:disabled){background:#a6ec48}
 .lime:disabled{background:var(--sunken);color:var(--faint);box-shadow:none;cursor:default}
-.cem{margin-top:16px;display:flex;flex-direction:column;gap:6px}.cem label{font:500 12px/16px Geist,sans-serif;color:var(--hLabel)}
-.cem input{width:280px;max-width:100%;height:44px;padding:0 14px;border:0;border-radius:8px;background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1px var(--edge);font:400 14px/20px Geist,sans-serif}
-.cem p{font-size:13px;line-height:18px;color:var(--hSoft)}
 .trkw{position:relative}.trk{position:absolute;left:14px;top:13px;height:2px}
 .trk.a{right:33%;background:var(--track)}.trk.b{background:var(--done);width:0}
 .stages{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
@@ -474,17 +468,14 @@ function paint(j){const run=j.running,bad=!run&&!!j.error,plan=PLANS[j.name]||[]
  $('hd').className='dotl'+(run?' live':bad?' bad':j.finished?' on':'');
  $('hl').textContent=run?'Running · '+NAMES[Math.max(0,KEYS.indexOf(cur))]:bad?'Failed · '+j.error:j.finished?`Finished · ${S.ranked} firms ranked, ${S.drafts} drafts`:'Idle · '+(S.last?'last run '+S.last:'nothing run yet');
  $('allt').textContent=run?'Running…':'Fetch and score';
- $('all').disabled=run;$('days').disabled=run;$('contact').disabled=run;document.querySelectorAll('.sl').forEach(x=>x.disabled=run);
+ $('all').disabled=run;$('days').disabled=run;document.querySelectorAll('.sl').forEach(x=>x.disabled=run);
  $('lognote').textContent=run?'live':''}
 async function poll(){try{const j=await (await fetch('/api/job')).json();const log=$('log');const stick=log.scrollTop+log.clientHeight>=log.scrollHeight-20;
  log.textContent=j.log||'Nothing run yet.';if(stick)log.scrollTop=log.scrollHeight;paint(j);
  if(was&&!j.running)toast(j.error||'Finished',!!j.error);was=j.running}catch(e){}}
-const C=$('contact'),note=()=>$('cnote').hidden=!!C.value.trim();
-try{C.value=localStorage.getItem('radar-contact')||''}catch(e){}note();
-C.oninput=()=>{note();try{localStorage.setItem('radar-contact',C.value.trim())}catch(e){}};
-async function start(job){const contact=C.value.trim();
- if(D.fetchJobs.includes(job)&&(!contact||!C.checkValidity())){toast(contact?'Contact email looks wrong':'Add a contact email to fetch',1);C.focus();return}
- const r=await fetch('/start',{method:'POST',body:new URLSearchParams({job,days:$('days').value||'30',contact})});
+try{localStorage.removeItem('radar-contact')}catch(e){}   // drop an email saved by the earlier Contact field
+async function start(job){
+ const r=await fetch('/start',{method:'POST',body:new URLSearchParams({job,days:$('days').value||'30'})});
  if(!r.ok)toast((await r.json().catch(()=>({}))).error||'Could not start',1);poll()}
 $('all').onclick=()=>start('all_fast');
 document.querySelectorAll('.sl[data-job]').forEach(b=>b.onclick=()=>start(b.dataset.job));
@@ -558,12 +549,12 @@ def view_run():
     body = ('<div class="col"><div><h1>Run</h1><p class="sub" style="display:flex;align-items:center;gap:8px"><i class="dotl" id="hd"></i><span id="hl">Idle</span></p></div>'
             '<section class="hero" aria-label="Pipeline"><i class="dots" aria-hidden="true"></i><div class="hin"><div class="hrow"><div>'
             '<p class="hl">%s Pipeline</p><h2>Find firms registered in the last<input id="days" aria-label="Days" type="number" min="1" max="365" value="%s">days</h2>'
-            '<div class="cem"><label for="contact">Contact email for SEC downloads</label><input id="contact" type="email" autocomplete="email" placeholder="you@company.com"><p id="cnote">The SEC asks for one. It stays in this browser.</p></div></div>'
+            '</div>'
             '<button type="button" class="lime" id="all"><span id="allt">Fetch and score</span>%s</button></div>'
             '<div class="trkw"><i class="trk a" aria-hidden="true"></i><i class="trk b" id="fill" aria-hidden="true"></i><ol class="stages">%s</ol></div></div></section>'
             '<section class="pcard"><div class="lh"><h2>Log</h2><span id="lognote"></span></div><pre class="log" id="log" role="log" aria-live="polite">Nothing run yet.</pre></section></div>'
             % (svg("target", 16, "1.75"), last_days[0] or 30, svg("arrow", 16, "1.75"), li))
-    return page("Run", "run", body, RUN_JS, {"stats": st, "fetchJobs": FETCH_JOBS})
+    return page("Run", "run", body, RUN_JS, {"stats": st})
 
 
 def view_settings(saved=False):
@@ -634,12 +625,7 @@ class H(BaseHTTPRequestHandler):
         p = urlparse(self.path).path
         if p == "/start":
             days = f.get("days", "30") if f.get("days", "30").isdigit() else "30"
-            contact = f.get("contact", "").strip()
-            if f.get("job") in FETCH_JOBS and not EMAIL.fullmatch(contact):
-                self.send(jdump({"error": "Add a valid contact email to fetch" if contact else "Add a contact email to fetch"}).encode(),
-                          400, "application/json")
-                return
-            fetch = ["fetch_new_rias.py", "--days", days, "--contact=" + contact]   # "=" so a leading "-" can't read as a flag
+            fetch = ["fetch_new_rias.py", "--days", days]
             fast, web = ["rank_and_draft.py", "--no-web"], ["rank_and_draft.py"]
             cmds = {"fetch": [fetch], "rank_fast": [fast], "rank_web": [web], "all_fast": [fetch, fast]}.get(f.get("job"))
             ok = bool(cmds) and run_job(f["job"], cmds)

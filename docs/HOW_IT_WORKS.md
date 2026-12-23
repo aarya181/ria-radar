@@ -32,7 +32,7 @@ Each step writes a CSV to `data/out/`, so you can stop or demo from any step.
 ## Using it
 
 - CLI: `python fetch_new_rias.py --contact you@company.com --days 30`, then `python rank_and_draft.py`.
-- UI: `python app.py`, open http://127.0.0.1:8765. Ranked list with drafts, run buttons with a live log (Fetch needs a contact email for the SEC User-Agent; it is kept in the browser), and a settings page for the one-liner, weights and AUM band. The server listens on localhost only and has no login.
+- UI: `python app.py`, open http://127.0.0.1:8765. Ranked list with drafts, run buttons with a live log (Fetch from the UI sends no contact email; the CLI's `--contact` is optional), and a settings page for the one-liner, weights and AUM band. The server listens on localhost only and has no login.
 - `--only-unseen` skips firms an earlier run already listed.
 
 ## Limits and open items

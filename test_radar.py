@@ -212,16 +212,16 @@ class App(unittest.TestCase):
             with e:
                 return e.code, e.read()
 
-    def test_fetch_needs_valid_contact(self):
+    def test_fetch_starts_without_contact_email(self):
         got = []
         with mock.patch.object(A, "run_job", lambda n, c: got.append(c) or True):
-            for bad in ("", "nope", "a@b.co\r\nX: y", "a b@c.co"):
-                code, body = self.post("/start", {"job": "all_fast", "contact": bad})
-                self.assertEqual(code, 400)
-                self.assertIn("contact email", json.loads(body)["error"])
-            self.assertEqual(self.post("/start", {"job": "rank_fast"})[0], 200)   # scoring needs no contact
-            self.assertEqual(self.post("/start", {"job": "fetch", "contact": "-me@x.co", "days": "7"})[0], 200)
-        self.assertEqual(got, [[["rank_and_draft.py", "--no-web"]], [["fetch_new_rias.py", "--days", "7", "--contact=-me@x.co"]]])
+            self.assertEqual(self.post("/start", {"job": "fetch", "days": "7"})[0], 200)
+            # an old page that still sends a contact must not get it onto the command line
+            self.assertEqual(self.post("/start", {"job": "all_fast", "contact": "a@b.co\r\nX: y"})[0], 200)
+        fetch7, fetch30 = ["fetch_new_rias.py", "--days", "7"], ["fetch_new_rias.py", "--days", "30"]
+        self.assertEqual(got, [[fetch7], [fetch30, ["rank_and_draft.py", "--no-web"]]])
+        with urllib.request.urlopen("http://127.0.0.1:%d/run" % self.srv.server_address[1]) as r:
+            self.assertNotIn(b'id="contact"', r.read())
         self.assertEqual((F.user_agent(""), F.user_agent("me@x.co")), ("pravar-new-ria-radar", "pravar-new-ria-radar (me@x.co)"))
 
     def wait_job(self):
